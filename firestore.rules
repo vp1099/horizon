@@ -1,0 +1,217 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHorizon(horizon) {
+      return horizon in ['DAILY', 'WEEKLY_WEEKEND', 'MONTHLY', 'LONG_TERM', 'LONG_LONG_TERM'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['PENDING', 'COMPLETED', 'NOT_COMPLETED', 'DEFERRED'];
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['LOW', 'MEDIUM', 'HIGH'];
+    }
+
+    function isValidSource(source) {
+      return source in ['MANUAL', 'AI_PASTED'];
+    }
+
+    function isValidPlannerTask(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 160 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             data.horizon is string &&
+             isValidHorizon(data.horizon) &&
+             data.status is string &&
+             isValidStatus(data.status) &&
+             data.priority is string &&
+             isValidPriority(data.priority) &&
+             (!('scheduledAtMillis' in data) || data.scheduledAtMillis == null || (data.scheduledAtMillis is int && data.scheduledAtMillis >= 0 && data.scheduledAtMillis <= 4102444800000)) &&
+             data.reminderEnabled is bool &&
+             (!('repeatEnabled' in data) || data.repeatEnabled is bool) &&
+             (!('repeatStartDateKey' in data) || data.repeatStartDateKey == null || (data.repeatStartDateKey is string && data.repeatStartDateKey.size() <= 16)) &&
+             (!('repeatEndDateKey' in data) || data.repeatEndDateKey == null || (data.repeatEndDateKey is string && data.repeatEndDateKey.size() <= 16)) &&
+             (!('repeatDaysCsv' in data) || data.repeatDaysCsv == null || (data.repeatDaysCsv is string && data.repeatDaysCsv.size() <= 20)) &&
+             (!('currentCycleKey' in data) || data.currentCycleKey == null || (data.currentCycleKey is string && data.currentCycleKey.size() <= 32)) &&
+             (!('completedAtMillis' in data) || data.completedAtMillis == null || (data.completedAtMillis is int && data.completedAtMillis >= 0 && data.completedAtMillis <= 4102444800000)) &&
+             data.source is string &&
+             isValidSource(data.source) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidTaskCycleLog(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.taskId is string &&
+             isValidId(data.taskId) &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 160 &&
+             data.horizon is string &&
+             isValidHorizon(data.horizon) &&
+             data.cycleKey is string &&
+             data.cycleKey.size() >= 1 &&
+             data.cycleKey.size() <= 32 &&
+             data.dateKey is string &&
+             data.dateKey.size() >= 8 &&
+             data.dateKey.size() <= 16 &&
+             data.status is string &&
+             isValidStatus(data.status) &&
+             data.recordedAtMillis is int &&
+             data.recordedAtMillis >= 0 &&
+             data.recordedAtMillis <= 4102444800000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/tasks/{taskId} {
+      allow get: if isOwner(userId) && isValidId(taskId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'title',
+                         'horizon',
+                         'status',
+                         'priority',
+                         'reminderEnabled',
+                         'source',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'title',
+                         'notes',
+                         'horizon',
+                         'status',
+                         'priority',
+                         'scheduledAtMillis',
+                         'reminderEnabled',
+                         'repeatEnabled',
+                         'repeatStartDateKey',
+                         'repeatEndDateKey',
+                         'repeatDaysCsv',
+                         'currentCycleKey',
+                         'completedAtMillis',
+                         'source',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().createdAt <= request.time &&
+                       isValidPlannerTask(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       isValidPlannerTask(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().source == existing().source &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title',
+                         'notes',
+                         'horizon',
+                         'status',
+                         'priority',
+                         'scheduledAtMillis',
+                         'reminderEnabled',
+                         'repeatEnabled',
+                         'repeatStartDateKey',
+                         'repeatEndDateKey',
+                         'repeatDaysCsv',
+                         'currentCycleKey',
+                         'completedAtMillis',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(taskId);
+    }
+
+    match /users/{userId}/taskLogs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'taskId',
+                         'title',
+                         'horizon',
+                         'cycleKey',
+                         'dateKey',
+                         'status',
+                         'recordedAtMillis',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'taskId',
+                         'title',
+                         'horizon',
+                         'cycleKey',
+                         'dateKey',
+                         'status',
+                         'recordedAtMillis',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().createdAt <= request.time &&
+                       isValidTaskCycleLog(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       isValidTaskCycleLog(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().taskId == existing().taskId &&
+                       incoming().cycleKey == existing().cycleKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title',
+                         'horizon',
+                         'dateKey',
+                         'status',
+                         'recordedAtMillis',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+  }
+}

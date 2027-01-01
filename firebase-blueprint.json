@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "PlannerTask": {
+      "title": "PlannerTask",
+      "description": "A user-authored task organized by life horizon with optional scheduled reminder time, status tracking, and automatic cycle recurrence.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the task owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise task title (1 to 160 characters)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional additional details (0 to 1000 characters)."
+        },
+        "horizon": {
+          "type": "string",
+          "description": "Time horizon category for the task.",
+          "enum": ["DAILY", "WEEKLY_WEEKEND", "MONTHLY", "LONG_TERM", "LONG_LONG_TERM"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Completion state of the task for its current cycle.",
+          "enum": ["PENDING", "COMPLETED", "NOT_COMPLETED", "DEFERRED"]
+        },
+        "priority": {
+          "type": "string",
+          "description": "Task priority level.",
+          "enum": ["LOW", "MEDIUM", "HIGH"]
+        },
+        "scheduledAtMillis": {
+          "type": "integer",
+          "description": "Optional scheduled due date and reminder time in UTC epoch milliseconds."
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether a local push notification reminder should fire at scheduledAtMillis."
+        },
+        "repeatEnabled": {
+          "type": "boolean",
+          "description": "Whether the task automatically resets to PENDING and reschedules at the start of each new day, week, or month."
+        },
+        "repeatStartDateKey": {
+          "type": "string",
+          "description": "Optional inclusive start date (yyyy-MM-dd) for recurring task visibility and rollover."
+        },
+        "repeatEndDateKey": {
+          "type": "string",
+          "description": "Optional inclusive end date (yyyy-MM-dd) for recurring task visibility and rollover."
+        },
+        "repeatDaysCsv": {
+          "type": "string",
+          "description": "Optional comma-separated ISO weekdays (1=Mon..7=Sun) when a recurring task is active."
+        },
+        "currentCycleKey": {
+          "type": "string",
+          "description": "Current cycle identifier (yyyy-MM-dd for daily, yyyy-Www for weekly, yyyy-MM for monthly)."
+        },
+        "completedAtMillis": {
+          "type": "integer",
+          "description": "Optional UTC epoch milliseconds when the task was marked completed."
+        },
+        "source": {
+          "type": "string",
+          "description": "Origin of the task creation.",
+          "enum": ["MANUAL", "AI_PASTED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on every mutation."
+        }
+      },
+      "required": ["userId", "title", "horizon", "status", "priority", "reminderEnabled", "source", "createdAt", "updatedAt"]
+    },
+    "TaskCycleLog": {
+      "title": "TaskCycleLog",
+      "description": "Historical status snapshot for a task during a specific day, week, or month cycle.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the log owner."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Document ID of the associated PlannerTask."
+        },
+        "title": {
+          "type": "string",
+          "description": "Task title snapshot at the time of logging."
+        },
+        "horizon": {
+          "type": "string",
+          "description": "Horizon of the task.",
+          "enum": ["DAILY", "WEEKLY_WEEKEND", "MONTHLY", "LONG_TERM", "LONG_LONG_TERM"]
+        },
+        "cycleKey": {
+          "type": "string",
+          "description": "Cycle key (yyyy-MM-dd, yyyy-Www, or yyyy-MM)."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Representative date key (yyyy-MM-dd) used for calendar browsing and 7-day analytics."
+        },
+        "status": {
+          "type": "string",
+          "description": "Recorded status for this cycle.",
+          "enum": ["PENDING", "COMPLETED", "NOT_COMPLETED", "DEFERRED"]
+        },
+        "recordedAtMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds when this cycle status was recorded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on every mutation."
+        }
+      },
+      "required": ["userId", "taskId", "title", "horizon", "cycleKey", "dateKey", "status", "recordedAtMillis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlannerTask" },
+      "description": "Per-user isolated collection of planner tasks across all time horizons."
+    },
+    "/users/{userId}/taskLogs/{logId}": {
+      "schema": { "$ref": "#/entities/TaskCycleLog" },
+      "description": "Per-user isolated historical cycle logs for recurring and scheduled tasks."
+    }
+  }
+}

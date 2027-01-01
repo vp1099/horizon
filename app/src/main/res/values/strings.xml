@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Horizon</string>
+    <string name="notification_channel_name">Task Reminders</string>
+    <string name="notification_channel_desc">Alerts for your scheduled daily, weekend, monthly, and long-term Horizon tasks.</string>
+    <string name="nav_dashboard">Today</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_smart_paste">Smart Sort</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="auth_tagline">Shape every horizon of your life — from morning rituals to multi-year dreams.</string>
+    <string name="auth_feature_horizons">5 Horizons: Daily, Weekend, Monthly, Long &amp; Long-Long Term</string>
+    <string name="auth_feature_ai">Paste messy notes and auto-sort them into scheduled tasks</string>
+    <string name="auth_feature_reminders">Exact-time notifications &amp; progress charts synced across devices</string>
+    <string name="empty_tasks_title">A clear horizon ahead</string>
+    <string name="empty_tasks_subtitle">Add a task manually or paste a messy note in Smart Sort to build your plan.</string>
+</resources>
