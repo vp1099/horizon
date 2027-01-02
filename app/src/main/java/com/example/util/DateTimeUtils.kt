@@ -87,6 +87,12 @@ object DateTimeUtils {
         }
     }
 
+    fun dayOfMonth(millis: Long): Int =
+        Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.DAY_OF_MONTH)
+
+    fun maxDayOfMonth(millis: Long): Int =
+        Calendar.getInstance().apply { timeInMillis = millis }.getActualMaximum(Calendar.DAY_OF_MONTH)
+
     fun parseRepeatDaysCsv(csv: String?): Set<Int> {
         if (csv.isNullOrBlank()) return emptySet()
         return csv.split(",")

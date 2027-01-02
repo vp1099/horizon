@@ -140,8 +140,9 @@ data class PlannerTask(
     fun repeatDaysSet(): Set<Int> = DateTimeUtils.parseRepeatDaysCsv(repeatDaysCsv)
 
     /**
-     * Single source of truth for whether this task belongs on [dayMillis].
-     * - One-time tasks with a date/time show ONLY on that exact date.
+     * Single source of truth for whether this task belongs on calendar date [dayMillis].
+     * - One-time tasks with a specific date/time show ONLY on that exact date.
+     * - Unscheduled monthly tasks remain visible throughout their month.
      * - Recurring tasks show ONLY inside [repeatStartDateKey, repeatEndDateKey] and on selected weekdays.
      */
     fun isActiveOnDate(dayMillis: Long): Boolean {
@@ -154,7 +155,12 @@ data class PlannerTask(
                 scheduledKey == targetKey
             } else {
                 val createdKey = createdAt?.toDate()?.time?.let { DateTimeUtils.dateKey(it) }
-                h == TaskHorizon.DAILY && targetKey == (createdKey ?: DateTimeUtils.dateKey(System.currentTimeMillis()))
+                    ?: DateTimeUtils.dateKey(System.currentTimeMillis())
+                when (h) {
+                    TaskHorizon.DAILY -> targetKey == createdKey
+                    TaskHorizon.MONTHLY -> targetKey.take(7) == createdKey.take(7)
+                    else -> false
+                }
             }
         }
 
@@ -169,13 +175,49 @@ data class PlannerTask(
             TaskHorizon.WEEKLY_WEEKEND -> if (activeDays.isNotEmpty()) true else DateTimeUtils.isWeekend(dayMillis)
             TaskHorizon.MONTHLY -> {
                 if (scheduledKey != null) {
-                    scheduledKey.takeLast(2) == targetKey.takeLast(2)
+                    val dueDay = scheduledKey.takeLast(2).toIntOrNull() ?: return false
+                    val clampedDueDay = dueDay.coerceAtMost(DateTimeUtils.maxDayOfMonth(dayMillis))
+                    DateTimeUtils.dayOfMonth(dayMillis) == clampedDueDay
                 } else {
-                    targetKey == repeatStartDateKey || targetKey.endsWith("01")
+                    // Unscheduled repeating monthly goals stay active all month within range
+                    true
                 }
             }
             TaskHorizon.LONG_TERM, TaskHorizon.LONG_LONG_TERM -> scheduledKey == targetKey
         }
+    }
+
+    /**
+     * Determines whether a Daily, Weekend, or Monthly task should appear in the Dashboard's
+     * "Today's focus" section.
+     * - Long Term and Vision tasks are shown in their own expandable panels.
+     * - One-time tasks with a specific date/time show strictly on that date only.
+     * - Monthly repeating tasks (within their optional date range/weekdays) stay visible in
+     *   Today's focus every day of the month so they don't disappear after the first day.
+     */
+    fun isInTodayFocus(nowMillis: Long): Boolean {
+        val h = horizonEnum()
+        if (h == TaskHorizon.LONG_TERM || h == TaskHorizon.LONG_LONG_TERM) return false
+        if (h != TaskHorizon.MONTHLY) return isActiveOnDate(nowMillis)
+
+        val todayKey = DateTimeUtils.dateKey(nowMillis)
+        if (!repeatEnabled) {
+            return if (scheduledAtMillis != null) {
+                DateTimeUtils.dateKey(scheduledAtMillis) == todayKey
+            } else {
+                val createdKey = createdAt?.toDate()?.time?.let { DateTimeUtils.dateKey(it) }
+                    ?: todayKey
+                todayKey.take(7) == createdKey.take(7)
+            }
+        }
+
+        if (!repeatStartDateKey.isNullOrBlank() && todayKey < repeatStartDateKey) return false
+        if (!repeatEndDateKey.isNullOrBlank() && todayKey > repeatEndDateKey) return false
+
+        val activeDays = repeatDaysSet()
+        if (activeDays.isNotEmpty() && DateTimeUtils.isoDayOfWeek(nowMillis) !in activeDays) return false
+
+        return true
     }
 
     fun hasDateRangeOrCustomDays(): Boolean =

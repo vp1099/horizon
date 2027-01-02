@@ -16,16 +16,20 @@
   - Animated circular progress hero card with completion percentage and Pending / Missed / Deferred counts.
   - Quick callout card to launch **Smart Sort**.
   - Horizontal **Life horizons** summary strip (tap any horizon card to filter the Planner).
-  - **Today's focus** shows tasks active on the current day, plus collapsible **Long Term** and **Vision** expandable panels right below so big-picture goals stay accessible without cluttering today's list.
+  - **Today's focus** uses `PlannerTask.isInTodayFocus(...)` to show active Daily, Weekend, and Monthly tasks for the current period, plus collapsible **Long Term** and **Vision** expandable panels right below so big-picture goals stay accessible without cluttering today's list.
 - **Flexible Task Scheduling & Recurrence**
   - **One-time scheduled tasks:** Setting a specific date and time on a new task defaults to one-time mode—it appears **only** on that exact date and does not leak onto other days.
+  - **Monthly task visibility:**
+    - Unscheduled monthly tasks (repeating or non-repeating) stay active throughout the entire month instead of appearing only on day 1.
+    - Repeating monthly tasks remain visible in **Today's focus** every day of the month (respecting any optional date range or weekday filter), while calendar day views place scheduled repeating monthly tasks on their due day (automatically clamped for shorter months such as February).
+    - One-time monthly tasks with a specific date and time still appear **only** on that exact scheduled date.
   - **Recurring tasks with date ranges:** Toggle **Repeat automatically** on Daily, Weekly (Sat/Sun), or Monthly tasks to configure:
     - Optional inclusive **From / To date range** (`repeatStartDateKey`, `repeatEndDateKey`).
     - Optional **Active days of the week** (Mon–Sun pills, `repeatDaysCsv`).
   - **Automatic cycle rollover:** When a new day, week (Monday-start), or month begins, completed/pending recurring tasks log the previous cycle into history and reset to `Pending` with the reminder time preserved. Tasks stop resetting once past their end date.
 - **Planner Views (`List | Day | Week | Month`)**
   - **List** view with horizon and status filter chips.
-  - **Day**, **Week**, and **Month** calendar views powered by `PlannerTask.isActiveOnDate(...)` so calendar dots and task lists strictly match each task's scheduled date, recurrence range, and selected weekdays.
+  - **Day**, **Week**, and **Month** calendar views powered by `PlannerTask.isActiveOnDate(...)` so calendar dots and task lists strictly match each task's scheduled date, recurrence range, and selected weekdays (including full-month visibility for unscheduled monthly goals and clamped end-of-month due dates).
   - Tap past or future cycles to view or update historical outcomes stored in `taskLogs`.
 - **Smart Sort (AI Text-to-Task Segregation)**
   - Paste free-form notes, messages, or a brain dump and Horizon automatically extracts actionable tasks, assigns horizons/priorities, and suggests dates and times using **Firebase AI Logic** (`gemini-4-hydrogen` with `gemini-3.5-flash-lite` fallback and structured JSON schema output).
@@ -97,7 +101,7 @@
 │       │   │   └── AppCheckInit.kt       # Firebase App Check setup
 │       │   ├── data/
 │       │   │   ├── FirestoreErrorHandler.kt
-│       │   │   ├── PlannerModels.kt      # Enums, PlannerTask (isActiveOnDate), TaskCycleLog, drafts
+│       │   │   ├── PlannerModels.kt      # Enums, PlannerTask (isActiveOnDate, isInTodayFocus), TaskCycleLog, drafts
 │       │   │   ├── SmartPasteParser.kt   # Firebase AI Logic structured parser + fallback
 │       │   │   └── TaskRepository.kt     # Firestore CRUD, batch save, rollover, cycle logs
 │       │   ├── notifications/
@@ -120,7 +124,7 @@
 │       │   │       ├── Theme.kt
 │       │   │       └── Type.kt
 │       │   ├── util/
-│       │   │   └── DateTimeUtils.kt      # Calendar, cycle keys, weekday CSV, range formatting
+│       │   │   └── DateTimeUtils.kt      # Calendar, cycle keys, weekday CSV, range formatting, month-day clamping
 │       │   └── viewmodel/
 │       │       └── PlannerViewModel.kt   # Streams, rollover checks, CRUD, analytics aggregation
 │       └── res/

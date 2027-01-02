@@ -282,11 +282,7 @@ fun DashboardScreen(
                     val nowMillis = System.currentTimeMillis()
                     val longTermTasks = tasks.filter { it.horizonEnum() == TaskHorizon.LONG_TERM }
                     val visionTasks = tasks.filter { it.horizonEnum() == TaskHorizon.LONG_LONG_TERM }
-                    val regularTodayTasks = tasks.filter {
-                        it.horizonEnum() != TaskHorizon.LONG_TERM &&
-                            it.horizonEnum() != TaskHorizon.LONG_LONG_TERM &&
-                            it.isActiveOnDate(nowMillis)
-                    }
+                    val regularTodayTasks = tasks.filter { it.isInTodayFocus(nowMillis) }
                     val hasGoalPanels = longTermTasks.isNotEmpty() || visionTasks.isNotEmpty()
                     val focusTasks = if (regularTodayTasks.isNotEmpty() || hasGoalPanels) {
                         regularTodayTasks
